@@ -1,0 +1,2290 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Presensi Digital Cloud</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .signature-pad-container {
+            position: relative;
+            width: 100%;
+            height: 200px;
+            background-color: #f9fafb;
+            border: 2px dashed #d1d5db;
+            border-radius: 0.5rem;
+        }
+        .signature-pad {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800">
+
+    <header class="bg-gradient-to-r from-blue-600 to-indigo-700 text-white shadow-md sticky top-0 z-40">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div id="headerLogoContainer" class="bg-white/20 p-2 rounded-lg backdrop-blur-sm flex items-center justify-center overflow-hidden h-10 w-10 min-w-10">
+                    <i id="headerLogoIcon" class="fa-solid fa-clipboard-user text-xl"></i>
+                    <img id="headerLogoImg" src="" alt="Logo" class="hidden h-full w-full object-contain">
+                </div>
+                <div>
+                    <h1 id="headerTitle" class="font-bold text-lg leading-tight">Presensi Mandiri</h1>
+                    <p id="headerSubtitle" class="text-xs text-blue-100">Sinkronisasi Cloud Real-Time</p>
+                </div>
+            </div>
+            <!-- Live Connection Status Indicator -->
+            <div id="connectionStatus" class="flex items-center space-x-2 text-xs bg-amber-500/30 px-3 py-1.5 rounded-full border border-amber-400/30 mt-2 sm:mt-0">
+                <span class="w-2.5 h-2.5 bg-amber-400 rounded-full animate-pulse" id="statusDot"></span>
+                <span id="statusText">Menghubungkan ke Cloud...</span>
+            </div>
+        </div>
+        
+        <!-- Navigation Tabs -->
+        <div class="bg-indigo-900/30 border-t border-white/10">
+            <div class="max-w-4xl mx-auto px-2 flex justify-around">
+                <button onclick="switchTab('presensi')" id="tab-presensi" class="w-full py-3 text-center text-sm font-semibold border-b-2 border-white text-white transition-all">
+                    <i class="fa-solid fa-pen-nib mr-1.5"></i> Isi Presensi
+                </button>
+                <button onclick="switchTab('daftar')" id="tab-daftar" class="w-full py-3 text-center text-sm font-semibold border-b-2 border-transparent text-indigo-200 hover:text-white transition-all">
+                    <i class="fa-solid fa-list-check mr-1.5"></i> Daftar Hadir
+                </button>
+                <button onclick="switchTab('admin')" id="tab-admin" class="w-full py-3 text-center text-sm font-semibold border-b-2 border-transparent text-indigo-200 hover:text-white transition-all">
+                    <i class="fa-solid fa-user-shield mr-1.5"></i> Admin Panel
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto px-4 py-6 pb-24">
+        
+        <div id="setupBanner" class="mb-6 p-4 bg-blue-50 border-l-4 border-blue-500 rounded-r-lg shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center space-y-3 md:space-y-0 hidden">
+            <div class="flex items-start space-x-3">
+                <i class="fa-solid fa-circle-info text-blue-500 mt-1 text-lg"></i>
+                <div>
+                    <h3 class="font-semibold text-blue-900 text-sm">Butuh Konfigurasi Cloud Spreadsheet</h3>
+                    <p class="text-xs text-blue-700 mt-0.5">Sistem belum terhubung ke Google Spreadsheet. Silakan login ke Panel Admin dan simpan URL Web App Google Apps Script Anda agar presensi langsung terkirim secara online.</p>
+                </div>
+            </div>
+            <button onclick="switchTab('admin')" class="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition shadow-sm">
+                Hubungkan Sekarang
+            </button>
+        </div>
+
+        <!-- TAB 1: ISI PRESENSI -->
+        <section id="view-presensi" class="space-y-6">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                <div class="border-b border-slate-100 pb-4 mb-6">
+                    <h2 class="text-xl font-bold text-slate-800">Formulir Presensi Masuk</h2>
+                    <p class="text-xs text-slate-500 mt-1">Silakan lengkapi pilihan nama, tanda tangan, dan dokumentasi foto Anda.</p>
+                </div>
+
+                <form id="attendanceForm" class="space-y-6" onsubmit="event.preventDefault(); validateForm();">
+                    <!-- Nama (Mode Dropdown / Mode Blank Space Manual) -->
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-2">
+                            <i class="fa-solid fa-user text-blue-500 mr-1.5"></i> <span id="labelNamaTitle">Pilih Nama Anda</span> <span class="text-red-500">*</span>
+                        </label>
+                        
+                        <!-- Dropdown Mode Container -->
+                        <div id="containerNamaDropdown">
+                            <select id="selectNama" required class="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800 transition shadow-sm">
+                                <option value="">-- Memuat daftar nama... --</option>
+                            </select>
+                            <p class="text-[11px] text-slate-400 mt-1.5">Jika nama Anda tidak ada, minta Admin untuk menambahkannya melalui Panel Admin.</p>
+                        </div>
+
+                        <!-- Blank Space / Manual Input Container -->
+                        <div id="containerNamaManual" class="hidden">
+                            <input type="text" id="inputNamaManual" placeholder="Ketik nama lengkap Anda di sini..." class="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800 transition shadow-sm text-sm">
+                            <p class="text-[11px] text-slate-400 mt-1.5">Masukkan nama lengkap Anda sesuai identitas secara manual.</p>
+                        </div>
+                    </div>
+
+                    <!-- Tanda Tangan -->
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <label class="block text-sm font-medium text-slate-700">
+                                <i class="fa-solid fa-signature text-blue-500 mr-1.5"></i> Tanda Tangan Digital <span class="text-red-500">*</span>
+                            </label>
+                            <button type="button" onclick="clearSignature()" class="text-xs font-medium text-red-500 hover:text-red-700 transition">
+                                <i class="fa-solid fa-eraser mr-1"></i> Bersihkan Area
+                            </button>
+                        </div>
+                        <div class="signature-pad-container shadow-inner">
+                            <canvas id="signaturePad" class="signature-pad"></canvas>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1.5">Gunakan jari Anda (layar sentuh) atau mouse untuk membuat tanda tangan di atas.</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-2">
+                            <i class="fa-solid fa-camera text-blue-500 mr-1.5"></i> Dokumentasi Foto <span class="text-red-500">*</span>
+                        </label>
+                        
+                        <!-- Pilihan Metode Media -->
+                        <div class="grid grid-cols-2 gap-2 mb-4">
+                            <button type="button" id="btn-method-camera" onclick="setDocMethod('camera')" class="py-2.5 px-4 text-xs font-semibold rounded-lg bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center transition">
+                                <i class="fa-solid fa-video mr-1.5"></i> Kamera Perangkat
+                            </button>
+                            <button type="button" id="btn-method-file" onclick="setDocMethod('file')" class="py-2.5 px-4 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 border border-slate-200 flex items-center justify-center transition">
+                                <i class="fa-solid fa-upload mr-1.5"></i> Unggah Galeri/File
+                            </button>
+                        </div>
+
+                        <!-- Kamera Interface -->
+                        <div id="camera-interface" class="space-y-3">
+                            <div class="relative rounded-xl overflow-hidden bg-slate-900 aspect-video flex items-center justify-center border border-slate-200 shadow-sm max-w-md mx-auto">
+                                <video id="cameraStream" autoplay playsinline class="w-full h-full object-cover"></video>
+                                <canvas id="cameraCanvas" class="hidden"></canvas>
+                                <img id="cameraPreview" src="" alt="Snapshot" class="hidden w-full h-full object-cover">
+                                
+                                <div id="cameraPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400 bg-slate-950 p-4 text-center">
+                                    <i class="fa-solid fa-video-slash text-2xl mb-2 text-slate-500"></i>
+                                    <p class="text-xs">Kamera dinonaktifkan atau belum diizinkan.</p>
+                                    <button type="button" onclick="startCamera()" class="mt-3 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-[11px] font-semibold hover:bg-blue-700 transition">
+                                        Nyalakan Kamera
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="flex justify-center space-x-2">
+                                <button type="button" id="btnCapture" onclick="takeSnapshot()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow transition flex items-center">
+                                    <i class="fa-solid fa-circle-dot mr-1.5 text-red-500 animate-pulse"></i> Ambil Foto
+                                </button>
+                                <button type="button" id="btnRetake" onclick="resetSnapshot()" class="hidden px-4 py-2 bg-slate-600 hover:bg-slate-700 text-white rounded-lg text-xs font-semibold shadow transition">
+                                    <i class="fa-solid fa-arrows-rotate mr-1.5"></i> Foto Ulang
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="file-interface" class="hidden space-y-3">
+                            <div class="flex items-center justify-center w-full">
+                                <label class="flex flex-col items-center justify-center w-full h-40 border-2 border-dashed border-slate-300 rounded-xl cursor-pointer bg-slate-50 hover:bg-slate-100 transition">
+                                    <div class="flex flex-col items-center justify-center pt-5 pb-6 text-center px-4">
+                                        <i class="fa-solid fa-cloud-arrow-up text-3xl text-slate-400 mb-2"></i>
+                                        <p class="text-xs font-semibold text-slate-600">Klik untuk mencari foto</p>
+                                        <p class="text-[10px] text-slate-400 mt-1">Format gambar (JPEG, PNG) maksimal 5MB</p>
+                                    </div>
+                                    <input type="file" id="fileInput" accept="image/*" class="hidden" onchange="handleFileSelected(this)">
+                                </label>
+                            </div>
+                            <!-- Preview File Image -->
+                            <div id="filePreviewContainer" class="hidden relative max-w-xs mx-auto rounded-lg overflow-hidden border border-slate-200">
+                                <img id="filePreview" src="" alt="Pratinjau File" class="w-full h-auto">
+                                <button type="button" onclick="removeFilePreview()" class="absolute top-1 right-1 bg-red-600 text-white p-1.5 rounded-full hover:bg-red-700 transition shadow-md">
+                                    <i class="fa-solid fa-trash-can text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <div class="pt-4">
+                        <button type="submit" class="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold rounded-xl transition shadow-md shadow-emerald-500/10 hover:shadow-lg flex items-center justify-center">
+                            <i class="fa-solid fa-circle-check mr-2 text-lg"></i> Kirim Presensi Sekarang
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- TAB 2: DAFTAR HADIR -->
+        <section id="view-daftar" class="hidden space-y-6">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                <div class="border-b border-slate-100 pb-4 mb-6 flex justify-between items-center flex-wrap gap-2">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-800">Daftar Kehadiran Peserta</h2>
+                        <p class="text-xs text-slate-500 mt-1">Menampilkan data presensi real-time lengkap dengan pratinjau tanda tangan dan dokumentasi foto.</p>
+                    </div>
+                    <button onclick="refreshData()" class="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition border border-slate-200 flex items-center">
+                        <i class="fa-solid fa-arrows-rotate mr-1.5" id="refreshIcon"></i> Perbarui Data
+                    </button>
+                </div>
+
+                <!-- Live Search -->
+                <div class="relative mb-6">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                        <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                    </span>
+                    <input type="text" id="searchName" oninput="filterAttendanceList()" placeholder="Cari nama peserta..." class="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-xs transition">
+                </div>
+
+                <div class="overflow-x-auto rounded-xl border border-slate-200 shadow-sm bg-white">
+                    <table class="w-full text-left border-collapse min-w-[700px]">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wider">
+                                <th class="px-4 py-3.5 w-12">No</th>
+                                <th class="px-4 py-3.5">Nama Peserta</th>
+                                <th class="px-4 py-3.5">Waktu Presensi</th>
+                                <th class="px-4 py-3.5 text-center w-32">Tanda Tangan</th>
+                                <th class="px-4 py-3.5 text-center w-36">Dokumentasi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="attendanceListTable" class="divide-y divide-slate-100 text-sm">
+                            <tr>
+                                <td colspan="5" class="px-4 py-8 text-center text-slate-400 text-xs">
+                                    <i class="fa-solid fa-rotate-right animate-spin text-lg mb-2 block"></i>
+                                    Memuat data presensi...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div id="attendanceCount" class="text-xs font-medium text-slate-500 text-right mt-3">
+                    Total: 0 Peserta Hadir
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: ADMIN PANEL -->
+        <section id="view-admin" class="hidden space-y-6">
+            
+            <div id="admin-login-card" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 max-w-md mx-auto text-center space-y-6">
+                <div class="inline-flex items-center justify-center w-14 h-14 bg-indigo-50 rounded-full border border-indigo-100 mb-2">
+                    <i class="fa-solid fa-lock text-indigo-600 text-xl"></i>
+                </div>
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800">Verifikasi Admin</h2>
+                    <p class="text-xs text-slate-500 mt-1">Harap verifikasi kredensial Anda untuk masuk ke pengaturan global.</p>
+                </div>
+                <form onsubmit="event.preventDefault(); handleAdminLogin();" class="space-y-4 text-left">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Kata Sandi Admin</label>
+                        <input type="password" id="adminPassword" required placeholder="Masukkan kata sandi..." class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm transition">
+                    </div>
+                    <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-sm shadow transition">
+                        Masuk Ke Panel Admin
+                    </button>
+                </form>
+            </div>
+
+            <!-- Admin Real Panel (Hidden by default) -->
+            <div id="admin-dashboard" class="hidden space-y-6">
+                <!-- Pengaturan Identitas & Logo Web -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                    <div class="border-b border-slate-100 pb-4 mb-6">
+                        <div class="flex items-center space-x-2">
+                            <span class="bg-indigo-100 text-indigo-800 text-[10px] font-bold px-2.5 py-1 rounded-md uppercase">Langkah 1</span>
+                            <h2 class="text-lg font-bold text-slate-800">Pengaturan Identitas &amp; Logo Web</h2>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-1">Sesuaikan judul web, sub-judul, dan link gambar logo instansi/perusahaan Anda untuk seluruh tampilan presensi.</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1.5">
+                                    <i class="fa-solid fa-heading text-indigo-500 mr-1"></i> Judul Web / Aplikasi
+                                </label>
+                                <input type="text" id="inputAppTitle" oninput="markDraftAsDirty(); updateLiveBrandingPreview();" placeholder="Contoh: Presensi Mandiri" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-xs transition focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1.5">
+                                    <i class="fa-solid fa-align-left text-indigo-500 mr-1"></i> Sub-Judul Web / Aplikasi
+                                </label>
+                                <input type="text" id="inputAppSubtitle" oninput="markDraftAsDirty(); updateLiveBrandingPreview();" placeholder="Contoh: Sinkronisasi Cloud Real-Time" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-xs transition focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1.5">
+                                    <i class="fa-solid fa-link text-indigo-500 mr-1"></i> Link Gambar Logo Web (URL Logo)
+                                </label>
+                                <input type="url" id="inputLogoUrl" oninput="markDraftAsDirty(); updateLiveBrandingPreview();" placeholder="https://domain.com/logo.png" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-xs transition font-mono focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                                <p class="text-[11px] text-slate-400 mt-1">Masukkan URL langsung berkas gambar logo (PNG, JPG, SVG, WebP). Kosongkan jika ingin menggunakan ikon default.</p>
+                            </div>
+                        </div>
+
+                        <!-- Live Header Preview -->
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col justify-between">
+                            <div>
+                                <h3 class="text-xs font-bold text-slate-700 mb-3 flex items-center">
+                                    <i class="fa-solid fa-eye text-indigo-500 mr-1.5"></i> Pratinjau Live Header
+                                </h3>
+                                <div class="bg-gradient-to-r from-blue-600 to-indigo-700 text-white p-4 rounded-xl shadow-md flex items-center space-x-3">
+                                    <div id="previewLogoContainer" class="bg-white/20 p-2 rounded-lg backdrop-blur-sm flex items-center justify-center overflow-hidden h-10 w-10 min-w-10">
+                                        <i id="previewLogoIcon" class="fa-solid fa-clipboard-user text-xl"></i>
+                                        <img id="previewLogoImg" src="" alt="Logo" class="hidden h-full w-full object-contain">
+                                    </div>
+                                    <div class="min-w-0 flex-1">
+                                        <h4 id="previewAppTitle" class="font-bold text-sm leading-tight truncate">Presensi Mandiri</h4>
+                                        <p id="previewAppSubtitle" class="text-[11px] text-blue-100 truncate">Sinkronisasi Cloud Real-Time</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-4">
+                                <i class="fa-solid fa-circle-info mr-1"></i> Klik <strong>"Simpan Semua Perubahan"</strong> di bagian bawah agar perubahan berlaku secara permanen.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mode Pengisian Nama Peserta -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                    <div class="border-b border-slate-100 pb-4 mb-6">
+                        <div class="flex items-center space-x-2">
+                            <span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2.5 py-1 rounded-md uppercase">Langkah 2</span>
+                            <h2 class="text-lg font-bold text-slate-800">Mode Pengisian Nama Peserta</h2>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-1">Pilih apakah peserta memilih nama dari daftar pilihan (dropdown) atau mengetikkan nama secara manual (blank space).</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Option 1: Dropdown Mode -->
+                        <div id="cardModeDropdown" onclick="setAdminNameMode('dropdown')" class="relative flex flex-col p-4 bg-indigo-50/80 border-2 border-indigo-600 rounded-xl cursor-pointer transition-all hover:shadow-sm">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="flex items-center space-x-2.5 font-bold text-slate-800 text-sm">
+                                    <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-sm shadow-sm">
+                                        <i class="fa-solid fa-list-ul"></i>
+                                    </div>
+                                    <span>Mode Dropdown (Pilih Nama)</span>
+                                </div>
+                                <input type="radio" name="adminNameModeRadio" value="dropdown" id="radioModeDropdown" checked class="text-indigo-600 focus:ring-indigo-500 h-4 w-4 cursor-pointer">
+                            </div>
+                            <p class="text-xs text-slate-600 leading-relaxed mt-1">Peserta memilih namanya dari opsi daftar dropdown yang telah ditentukan oleh Admin di Langkah 4.</p>
+                        </div>
+
+                        <!-- Option 2: Blank Space / Manual Mode -->
+                        <div id="cardModeManual" onclick="setAdminNameMode('blank_space')" class="relative flex flex-col p-4 bg-slate-50 border-2 border-slate-200 rounded-xl cursor-pointer transition-all hover:shadow-sm">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="flex items-center space-x-2.5 font-bold text-slate-800 text-sm">
+                                    <div class="w-8 h-8 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center text-sm">
+                                        <i class="fa-solid fa-keyboard"></i>
+                                    </div>
+                                    <span>Mode Blank Space (Isi Manual)</span>
+                                </div>
+                                <input type="radio" name="adminNameModeRadio" value="blank_space" id="radioModeManual" class="text-indigo-600 focus:ring-indigo-500 h-4 w-4 cursor-pointer">
+                            </div>
+                            <p class="text-xs text-slate-600 leading-relaxed mt-1">Peserta mengetikkan nama lengkapnya sendiri secara manual pada kolom input teks kosong (blank space).</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Apps Script Config -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                    <div class="border-b border-slate-100 pb-4 mb-6">
+                        <div class="flex items-center space-x-2">
+                            <span class="bg-blue-100 text-blue-800 text-[10px] font-bold px-2.5 py-1 rounded-md uppercase">Langkah 3</span>
+                            <h2 class="text-lg font-bold text-slate-800">Koneksi Google Apps Script</h2>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-1">Masukkan URL Web App dari hasil deployment Google Apps Script Anda untuk sinkronisasi massal seluruh perangkat.</p>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Google Apps Script Web App URL</label>
+                            <input type="url" id="inputWebUrl" oninput="markDraftAsDirty()" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-xs transition font-mono">
+                        </div>
+                        <div class="p-3 bg-blue-50 rounded-lg border border-blue-200/50 text-[11px] text-blue-800 leading-relaxed flex items-start space-x-2">
+                            <i class="fa-solid fa-circle-info text-blue-600 mt-0.5 text-sm"></i>
+                            <div>
+                                <strong>INFO BEBAS ERROR:</strong> Versi database ini menyimpan gambar langsung ke Google Spreadsheet Anda tanpa memerlukan akses API Google Drive secara khusus. Anda bebas menggunakannya tanpa ada hambatan otorisasi.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                    <div class="border-b border-slate-100 pb-4 mb-6 flex justify-between items-center">
+                        <div>
+                            <div class="flex items-center space-x-2">
+                                <span class="bg-purple-100 text-purple-800 text-[10px] font-bold px-2.5 py-1 rounded-md uppercase">Langkah 4</span>
+                                <h2 class="text-lg font-bold text-slate-800">Daftar Nama Dropdown Peserta</h2>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-1">Data nama ini dikelola di dalam draf dan memerlukan penyimpanan permanen sebelum tersinkronisasi ke semua perangkat secara massal.</p>
+                        </div>
+                    </div>
+
+                    <!-- Add Name Options -->
+                    <div class="mb-6 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                        <div class="flex space-x-4 mb-3 border-b border-slate-200 pb-2">
+                            <button type="button" onclick="toggleAddMode('single')" id="btnAddModeSingle" class="text-xs font-bold text-indigo-600 border-b-2 border-indigo-600 pb-1.5 transition-all">
+                                <i class="fa-solid fa-user mr-1"></i> Tambah Satu Nama
+                            </button>
+                            <button type="button" onclick="toggleAddMode('bulk')" id="btnAddModeBulk" class="text-xs font-bold text-slate-500 hover:text-indigo-600 pb-1.5 transition-all">
+                                <i class="fa-solid fa-users mr-1"></i> Tambah Banyak (Bulk Paste)
+                            </button>
+                        </div>
+                        
+                        <!-- Single Input -->
+                        <div id="addSingleContainer" class="flex space-x-2">
+                            <input type="text" id="newNameInput" placeholder="Ketik nama baru..." class="flex-1 px-4 py-2.5 bg-white border border-slate-300 rounded-lg text-xs transition">
+                            <button type="button" onclick="addNewName()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow transition flex items-center">
+                                <i class="fa-solid fa-plus mr-1"></i> Tambah ke Draf
+                            </button>
+                        </div>
+
+                        <!-- Bulk Input -->
+                        <div id="addBulkContainer" class="hidden space-y-2">
+                            <label class="block text-[11px] text-slate-500 mb-1">Tempel/Paste daftar nama di sini (Satu nama per baris):</label>
+                            <textarea id="bulkNamesInput" rows="4" placeholder="Contoh:&#10;Ahmad Subarjo&#10;Budi Cahyono&#10;Cici Paramida" class="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-xs transition font-mono focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
+                            <div class="flex justify-end">
+                                <button type="button" onclick="addBulkNames()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow transition flex items-center">
+                                    <i class="fa-solid fa-file-import mr-1.5"></i> Impor Nama ke Draf
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Names List Manager with Draft Warning Banner -->
+                    <div class="rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
+                        
+                        <!-- Draft Status Warning Banner -->
+                        <div id="draftStatusBanner" class="bg-amber-50 border-b border-amber-200 px-4 py-3 flex justify-between items-center text-xs text-amber-800 hidden">
+                            <span class="flex items-center font-medium">
+                                <span class="relative flex h-2 w-2 mr-2">
+                                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                                    <span class="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                                </span>
+                                Ada draf perubahan yang belum disimpan permanen!
+                            </span>
+                            <button type="button" onclick="discardDraftChanges()" class="text-[10px] font-bold text-red-600 hover:text-red-800 transition uppercase tracking-wider">
+                                <i class="fa-solid fa-rotate-left mr-1"></i> Batalkan Semua
+                            </button>
+                        </div>
+
+                        <div class="bg-slate-100 px-4 py-2.5 border-b border-slate-200 flex justify-between items-center text-[11px] font-bold text-slate-600">
+                            <div class="flex items-center space-x-2">
+                                <input type="checkbox" id="selectAllNames" onchange="toggleSelectAllNames(this)" class="rounded text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5 cursor-pointer">
+                                <label for="selectAllNames" class="cursor-pointer select-none">Pilih Semua</label>
+                            </div>
+                            <div class="flex items-center space-x-3">
+                                <span id="nameCount">0 Nama</span>
+                                <button type="button" id="btnDeleteSelected" onclick="deleteSelectedNames()" class="hidden text-red-600 hover:text-red-800 flex items-center transition">
+                                    <i class="fa-solid fa-trash mr-1"></i> Hapus Terpilih
+                                </button>
+                            </div>
+                        </div>
+                        <ul id="adminNameList" class="divide-y divide-slate-200 max-h-60 overflow-y-auto text-xs bg-white">
+                            <!-- Populated with dynamic items -->
+                        </ul>
+                    </div>
+
+                    <div class="pt-6 border-t border-slate-100 mt-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                        <div class="text-xs text-slate-500 max-w-md">
+                            <i class="fa-solid fa-circle-info text-blue-500 mr-1"></i> Klik tombol simpan di samping kanan agar seluruh perubahan draf (tambah/edit/hapus/URL) benar-benar terunggah dan tersimpan ke cloud.
+                        </div>
+                        <button type="button" onclick="confirmSaveAdminChanges()" class="w-full sm:w-auto px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-md hover:shadow-lg flex items-center justify-center transition">
+                            <i class="fa-solid fa-floppy-disk mr-2 text-sm"></i> Simpan Semua Perubahan
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Google Apps Script Source Code (Copy Box) -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                    <div class="border-b border-slate-100 pb-4 mb-4">
+                        <h2 class="text-sm font-bold text-slate-800">
+                            <i class="fa-solid fa-code text-indigo-500 mr-1.5"></i> Google Apps Script Code (Edisi Penyimpanan Base64)
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-1">Salin kode di bawah ini lalu tempelkan ke editor Google Apps Script Anda (Extension > Apps Script).</p>
+                    </div>
+
+                    <div class="relative">
+                        <textarea readonly id="appsScriptCode" rows="8" class="w-full p-3 bg-slate-900 text-slate-100 rounded-lg font-mono text-[10px] focus:outline-none"></textarea>
+                        <button onclick="copyAppsScript()" class="absolute top-2 right-2 px-3 py-1 bg-slate-800 hover:bg-slate-700 text-white rounded border border-slate-700 text-[10px] transition flex items-center">
+                            <i class="fa-solid fa-copy mr-1"></i> Copy Code
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL CONFIRMATION DIALOG -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+        <div class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+            <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm transition-opacity" aria-hidden="true" onclick="toggleModal('confirmModal', false)"></div>
+            <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+            <div class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-md sm:w-full border border-slate-150">
+                <div class="bg-white px-6 pt-5 pb-4 sm:p-6 sm:pb-4">
+                    <div class="sm:flex sm:items-start">
+                        <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-emerald-50 text-emerald-600 sm:mx-0 sm:h-10 sm:w-10">
+                            <i class="fa-solid fa-shield-halved text-lg"></i>
+                        </div>
+                        <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
+                            <h3 class="text-base font-bold text-slate-800" id="modal-title">Konfirmasi Pengiriman Presensi</h3>
+                            <div class="mt-2 text-xs text-slate-500 space-y-1.5">
+                                <p>Apakah Anda sudah yakin data yang diisikan benar?</p>
+                                <div class="bg-slate-50 p-2.5 rounded-lg text-left mt-2 border border-slate-100">
+                                    <div class="font-semibold text-slate-700">Nama: <span id="confirmName" class="text-indigo-600"></span></div>
+                                    <div class="mt-1">Tanda tangan & Dokumentasi foto telah terekam dan akan disimpan langsung ke Google Spreadsheet Anda.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-slate-50 px-6 py-3.5 sm:px-6 sm:flex sm:flex-row-reverse space-y-2 sm:space-y-0 gap-2">
+                    <button type="button" onclick="submitAttendanceData()" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-sm px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white focus:outline-none transition">
+                        Ya, Kirim Sekarang
+                    </button>
+                    <button type="button" onclick="toggleModal('confirmModal', false)" class="w-full inline-flex justify-center rounded-xl border border-slate-300 shadow-sm px-4 py-2.5 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 focus:outline-none transition">
+                        Batal
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADMIN CONFIRMATION DIALOG -->
+    <div id="adminConfirmModal" class="hidden fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+        <div class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+            <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm transition-opacity" aria-hidden="true" onclick="toggleModal('adminConfirmModal', false)"></div>
+            <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+            <div class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-md sm:w-full border border-slate-150">
+                <div class="bg-white px-6 pt-5 pb-4 sm:p-6 sm:pb-4">
+                    <div class="sm:flex sm:items-start">
+                        <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-indigo-50 text-indigo-600 sm:mx-0 sm:h-10 sm:w-10" id="adminModalIconContainer">
+                            <i class="fa-solid fa-triangle-exclamation text-lg" id="adminModalIcon"></i>
+                        </div>
+                        <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
+                            <h3 class="text-base font-bold text-slate-800" id="admin-modal-title">Konfirmasi Tindakan</h3>
+                            <div class="mt-2 text-xs text-slate-500">
+                                <p id="adminConfirmMessage">Apakah Anda yakin ingin melakukan tindakan ini?</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-slate-50 px-6 py-3.5 sm:px-6 sm:flex sm:flex-row-reverse space-y-2 sm:space-y-0 gap-2">
+                    <button type="button" id="btnAdminConfirmYes" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-sm px-4 py-2.5 bg-red-600 hover:bg-red-700 text-xs font-semibold text-white focus:outline-none transition">
+                        Ya, Lanjutkan
+                    </button>
+                    <button type="button" onclick="toggleModal('adminConfirmModal', false)" class="w-full inline-flex justify-center rounded-xl border border-slate-300 shadow-sm px-4 py-2.5 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 focus:outline-none transition">
+                        Batal
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- LEAVE CONFIRMATION DIALOG -->
+    <div id="leaveConfirmModal" class="hidden fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+        <div class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+            <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm transition-opacity" aria-hidden="true" onclick="toggleModal('leaveConfirmModal', false)"></div>
+            <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+            <div class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-md sm:w-full border border-slate-150">
+                <div class="bg-white px-6 pt-5 pb-4 sm:p-6 sm:pb-4">
+                    <div class="sm:flex sm:items-start">
+                        <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-amber-50 text-amber-600 sm:mx-0 sm:h-10 sm:w-10">
+                            <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                        </div>
+                        <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
+                            <h3 class="text-base font-bold text-slate-800">Draf Belum Disimpan</h3>
+                            <div class="mt-2 text-xs text-slate-500">
+                                <p>Anda memiliki perubahan daftar nama yang belum disimpan secara permanen. Apakah Anda ingin menyimpan perubahan tersebut terlebih dahulu?</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-slate-50 px-6 py-3.5 sm:px-6 sm:flex sm:flex-row-reverse space-y-2 sm:space-y-0 gap-2">
+                    <button type="button" onclick="handleLeaveAndSave()" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-sm px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white focus:outline-none transition">
+                        Simpan & Keluar
+                    </button>
+                    <button type="button" onclick="handleLeaveAndDiscard()" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-sm px-4 py-2.5 bg-red-600 hover:bg-red-700 text-xs font-semibold text-white focus:outline-none transition">
+                        Buang Draf & Keluar
+                    </button>
+                    <button type="button" onclick="toggleModal('leaveConfirmModal', false)" class="w-full inline-flex justify-center rounded-xl border border-slate-300 shadow-sm px-4 py-2.5 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 focus:outline-none transition">
+                        Batal
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- NATIVE LIGHTBOX MODAL (For Safe In-App Previews) -->
+    <div id="lightboxModal" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/90 backdrop-blur-md p-4">
+        <div class="relative max-w-2xl w-full flex flex-col items-center">
+            <!-- Close button -->
+            <button onclick="closeLightbox()" class="absolute -top-12 right-0 bg-white/10 hover:bg-white/20 text-white w-10 h-10 rounded-full flex items-center justify-center transition shadow-lg border border-white/10">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+            <!-- Title -->
+            <h3 id="lightboxTitle" class="text-white text-sm font-semibold tracking-wide mb-4 text-center">Pratinjau Bukti Presensi</h3>
+            <!-- Image Frame -->
+            <div class="bg-slate-900 p-2 rounded-2xl border border-white/10 shadow-2xl overflow-hidden max-h-[75vh] flex items-center justify-center">
+                <img id="lightboxImage" src="" alt="Pratinjau" class="max-h-[70vh] max-w-full object-contain rounded-lg">
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION BANNER -->
+    <div id="toast" class="fixed bottom-4 left-1/2 transform -translate-x-1/2 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center space-x-2 text-xs font-medium transition duration-300 opacity-0 pointer-events-none">
+        <span id="toastIcon" class="text-blue-400"><i class="fa-solid fa-circle-info"></i></span>
+        <span id="toastMessage">Pemberitahuan berhasil dimuat</span>
+    </div>
+
+    <!-- FIREBASE MODULES (IMPORT) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global state for Firebase variables
+        window.firebaseDB = null;
+        window.firebaseAuth = null;
+        window.firebaseUser = null;
+        
+        // Environment safe configurations
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'a5035308-115c-4ed3-8400-940f6f1d39aa';
+        let firebaseConfig = null;
+        try {
+            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                firebaseConfig = JSON.parse(__firebase_config);
+            }
+        } catch(e) {
+            console.error("Gagal parse firebase config:", e);
+        }
+
+        // Initialize connection
+        async function connectFirebase() {
+            const statusDot = document.getElementById('statusDot');
+            const statusText = document.getElementById('statusText');
+
+            if (!firebaseConfig) {
+                try {
+                    const res = await fetch('/firebase-applet-config.json');
+                    if (res.ok) {
+                        firebaseConfig = await res.json();
+                    }
+                } catch(e) {
+                    console.warn("Gagal memuat firebase-applet-config.json:", e);
+                }
+            }
+
+            if (!firebaseConfig) {
+                console.warn("Firebase tidak terdeteksi. Berjalan dalam Mode Demo Lokal.");
+                if (statusDot) statusDot.className = "w-2.5 h-2.5 bg-amber-400 rounded-full animate-pulse";
+                if (statusText) statusText.innerText = "Mode Demo (Offline)";
+                initFallbackDemo();
+                return;
+            }
+
+            try {
+                const app = initializeApp(firebaseConfig);
+                const dbId = firebaseConfig.firestoreDatabaseId;
+                if (dbId && dbId !== '(default)') {
+                    window.firebaseDB = getFirestore(app, dbId);
+                } else {
+                    window.firebaseDB = getFirestore(app);
+                }
+                window.firebaseAuth = getAuth(app);
+
+                // Authenticate (best-effort)
+                try {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        const creds = await signInWithCustomToken(window.firebaseAuth, __initial_auth_token);
+                        window.firebaseUser = creds.user;
+                    } else if (window.firebaseAuth) {
+                        try {
+                            const creds = await signInAnonymously(window.firebaseAuth);
+                            window.firebaseUser = creds.user;
+                        } catch (aErr) {
+                            // Anonymous auth restricted/disabled on Firebase console, proceed with public rules
+                        }
+                    }
+                } catch (authErr) {
+                    // Auth token unavailable, proceed with public rules
+                }
+
+                if (statusDot) statusDot.className = "w-2.5 h-2.5 bg-emerald-400 rounded-full animate-pulse";
+                if (statusText) statusText.innerText = "Terhubung Cloud";
+                
+                // Start Real-Time listening of config
+                listenToCloudSettings(appId);
+
+            } catch (err) {
+                console.error("Koneksi Firebase gagal:", err);
+                if (statusDot) statusDot.className = "w-2.5 h-2.5 bg-red-400 rounded-full";
+                if (statusText) statusText.innerText = "Gagal Terhubung";
+                initFallbackDemo();
+            }
+        }
+
+        // Real-time listener for Settings Document
+        function listenToCloudSettings(appId) {
+            const settingsDocRef = doc(window.firebaseDB, 'artifacts', appId, 'public', 'data', 'config', 'globalSettings');
+            
+            onSnapshot(settingsDocRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    window.webAppUrl = data.webAppUrl || '';
+                    window.currentNames = data.names || [];
+                    window.appTitle = data.appTitle || 'Presensi Mandiri';
+                    window.appSubtitle = data.appSubtitle || 'Sinkronisasi Cloud Real-Time';
+                    window.logoUrl = data.logoUrl || '';
+                    window.nameMode = data.nameMode || 'dropdown';
+
+                    if (typeof window.renderNames === 'function') {
+                        window.renderNames(window.currentNames);
+                    }
+                    if (typeof window.updateBrandingUI === 'function') {
+                        window.updateBrandingUI(window.appTitle, window.appSubtitle, window.logoUrl);
+                    }
+                    if (typeof window.updateNameModeUI === 'function') {
+                        window.updateNameModeUI(window.nameMode);
+                    }
+
+                    // Sync admin inputs if draft is currently clean
+                    if (!window.isDraftDirty) {
+                        const urlInput = document.getElementById('inputWebUrl');
+                        const titleInput = document.getElementById('inputAppTitle');
+                        const subtitleInput = document.getElementById('inputAppSubtitle');
+                        const logoUrlInput = document.getElementById('inputLogoUrl');
+
+                        if (urlInput) urlInput.value = window.webAppUrl;
+                        if (titleInput) titleInput.value = window.appTitle;
+                        if (subtitleInput) subtitleInput.value = window.appSubtitle;
+                        if (logoUrlInput) logoUrlInput.value = window.logoUrl;
+
+                        if (typeof window.updateLiveBrandingPreview === 'function') {
+                            window.updateLiveBrandingPreview();
+                        }
+
+                        if (typeof window.syncAdminNameModeControl === 'function') {
+                            window.syncAdminNameModeControl(window.nameMode);
+                        }
+
+                        window.adminDraftNames = [...window.currentNames];
+                        if (typeof window.renderAdminDraftList === 'function') {
+                            window.renderAdminDraftList();
+                        }
+                    }
+
+                    // Check banner state
+                    const banner = document.getElementById('setupBanner');
+                    if (banner) {
+                        if (window.webAppUrl) {
+                            banner.classList.add('hidden');
+                        } else {
+                            banner.classList.remove('hidden');
+                        }
+                    }
+
+                    // Refresh attendance list from Sheets URL if loaded
+                    window.refreshData();
+                } else {
+                    // Initialize empty settings on firestore if none exist
+                    saveDefaultSettingsToCloud(appId);
+                }
+            }, (error) => {
+                console.error("Gagal mendengarkan konfigurasi cloud:", error);
+                window.showToast("Kesalahan sinkronisasi data cloud.", "error");
+            });
+        }
+
+        async function saveDefaultSettingsToCloud(appId) {
+            try {
+                const settingsDocRef = doc(window.firebaseDB, 'artifacts', appId, 'public', 'data', 'config', 'globalSettings');
+                const defaultList = ['Budi Santoso', 'Siti Aminah', 'Joko Widodo', 'Andi Wijaya', 'Sri Rahayu'];
+                await setDoc(settingsDocRef, {
+                    names: defaultList,
+                    webAppUrl: '',
+                    appTitle: 'Presensi Mandiri',
+                    appSubtitle: 'Sinkronisasi Cloud Real-Time',
+                    logoUrl: '',
+                    nameMode: 'dropdown'
+                });
+            } catch (err) {
+                console.error("Gagal membuat data awal di Firestore:", err);
+            }
+        }
+
+        function initFallbackDemo() {
+            window.webAppUrl = window.safeStorage.getItem('presensi_web_app_url') || '';
+            window.appTitle = window.safeStorage.getItem('presensi_app_title') || 'Presensi Mandiri';
+            window.appSubtitle = window.safeStorage.getItem('presensi_app_subtitle') || 'Sinkronisasi Cloud Real-Time';
+            window.logoUrl = window.safeStorage.getItem('presensi_logo_url') || '';
+            window.nameMode = window.safeStorage.getItem('presensi_name_mode') || 'dropdown';
+
+            let savedLocalNames = null;
+            try {
+                savedLocalNames = JSON.parse(window.safeStorage.getItem('presensi_local_names'));
+            } catch(e){}
+            
+            window.currentNames = savedLocalNames || ['Budi Santoso', 'Siti Aminah', 'Joko Widodo', 'Andi Wijaya', 'Sri Rahayu'];
+            window.renderNames(window.currentNames);
+            
+            if (typeof window.updateBrandingUI === 'function') {
+                window.updateBrandingUI(window.appTitle, window.appSubtitle, window.logoUrl);
+            }
+            if (typeof window.updateNameModeUI === 'function') {
+                window.updateNameModeUI(window.nameMode);
+            }
+
+            if (!window.isDraftDirty) {
+                const urlInput = document.getElementById('inputWebUrl');
+                const titleInput = document.getElementById('inputAppTitle');
+                const subtitleInput = document.getElementById('inputAppSubtitle');
+                const logoUrlInput = document.getElementById('inputLogoUrl');
+
+                if (urlInput) urlInput.value = window.webAppUrl;
+                if (titleInput) titleInput.value = window.appTitle;
+                if (subtitleInput) subtitleInput.value = window.appSubtitle;
+                if (logoUrlInput) logoUrlInput.value = window.logoUrl;
+
+                if (typeof window.updateLiveBrandingPreview === 'function') {
+                    window.updateLiveBrandingPreview();
+                }
+
+                if (typeof window.syncAdminNameModeControl === 'function') {
+                    window.syncAdminNameModeControl(window.nameMode);
+                }
+
+                window.adminDraftNames = [...window.currentNames];
+                if (typeof window.renderAdminDraftList === 'function') {
+                    window.renderAdminDraftList();
+                }
+            }
+
+            const banner = document.getElementById('setupBanner');
+            if (banner) {
+                if (window.webAppUrl) {
+                    banner.classList.add('hidden');
+                } else {
+                    banner.classList.remove('hidden');
+                }
+            }
+            window.refreshData();
+        }
+
+        // Global functions exposed to window for accessibility in other scripts
+        window.saveSettingsToFirestore = async function() {
+            const inputTitle = document.getElementById('inputAppTitle')?.value.trim() || 'Presensi Mandiri';
+            const inputSubtitle = document.getElementById('inputAppSubtitle')?.value.trim() || 'Sinkronisasi Cloud Real-Time';
+            const inputLogo = document.getElementById('inputLogoUrl')?.value.trim() || '';
+            const targetNameMode = window.adminDraftNameMode || 'dropdown';
+
+            if (!window.firebaseDB) {
+                // Local save fallback
+                window.currentNames = [...window.adminDraftNames];
+                window.appTitle = inputTitle;
+                window.appSubtitle = inputSubtitle;
+                window.logoUrl = inputLogo;
+                window.nameMode = targetNameMode;
+
+                window.safeStorage.setItem('presensi_local_names', JSON.stringify(window.currentNames));
+                window.safeStorage.setItem('presensi_web_app_url', window.webAppUrl);
+                window.safeStorage.setItem('presensi_app_title', window.appTitle);
+                window.safeStorage.setItem('presensi_app_subtitle', window.appSubtitle);
+                window.safeStorage.setItem('presensi_logo_url', window.logoUrl);
+                window.safeStorage.setItem('presensi_name_mode', window.nameMode);
+
+                window.renderNames(window.currentNames);
+                if (typeof window.updateBrandingUI === 'function') {
+                    window.updateBrandingUI(window.appTitle, window.appSubtitle, window.logoUrl);
+                }
+                if (typeof window.updateNameModeUI === 'function') {
+                    window.updateNameModeUI(window.nameMode);
+                }
+
+                window.isDraftDirty = false;
+                if (typeof window.renderAdminDraftList === 'function') {
+                    window.renderAdminDraftList();
+                }
+                window.showToast("Semua draf perubahan disimpan lokal!", "success");
+                return true;
+            }
+
+            try {
+                const settingsDocRef = doc(window.firebaseDB, 'artifacts', appId, 'public', 'data', 'config', 'globalSettings');
+                await setDoc(settingsDocRef, {
+                    names: window.adminDraftNames,
+                    webAppUrl: window.webAppUrl,
+                    appTitle: inputTitle,
+                    appSubtitle: inputSubtitle,
+                    logoUrl: inputLogo,
+                    nameMode: targetNameMode
+                });
+                window.appTitle = inputTitle;
+                window.appSubtitle = inputSubtitle;
+                window.logoUrl = inputLogo;
+                window.nameMode = targetNameMode;
+
+                if (typeof window.updateBrandingUI === 'function') {
+                    window.updateBrandingUI(window.appTitle, window.appSubtitle, window.logoUrl);
+                }
+                if (typeof window.updateNameModeUI === 'function') {
+                    window.updateNameModeUI(window.nameMode);
+                }
+
+                window.isDraftDirty = false;
+                window.showToast("Perubahan sukses disinkronkan secara massal ke Cloud Firestore!", "success");
+                return true;
+            } catch (err) {
+                console.error("Gagal menyimpan ke Firestore:", err);
+                window.showToast("Gagal mengunggah konfigurasi ke cloud.", "error");
+                return false;
+            }
+        }
+
+        // Initial connect
+        connectFirebase();
+    </script>
+
+    <!-- JAVASCRIPT & LOGIC COMPONENT -->
+    <script>
+        // Safe storage helper to prevent crashes in sandboxed browser iframes
+        window.safeStorage = {
+            getItem: function(key) {
+                try {
+                    return localStorage.getItem(key);
+                } catch (e) {
+                    console.warn("localStorage diblokir/tidak didukung. Menggunakan memori.");
+                    return this.fallback[key] || null;
+                }
+            },
+            setItem: function(key, value) {
+                try {
+                    localStorage.setItem(key, value);
+                } catch (e) {
+                    console.warn("localStorage diblokir/tidak didukung. Menggunakan memori.");
+                    this.fallback[key] = value;
+                }
+            },
+            fallback: {}
+        };
+
+        // Configuration State
+        window.activeTab = 'presensi';
+        window.webAppUrl = '';
+        window.appTitle = 'Presensi Mandiri';
+        window.appSubtitle = 'Sinkronisasi Cloud Real-Time';
+        window.logoUrl = '';
+        window.nameMode = 'dropdown'; // 'dropdown' or 'blank_space'
+        window.adminDraftNameMode = 'dropdown';
+        window.isCameraActive = false;
+        window.isDocMethodCamera = true;
+        window.isDraftDirty = false;
+
+        // PARTICIPANT NAME MODE & SELECTION HELPERS
+        function getParticipantName() {
+            if (window.nameMode === 'blank_space') {
+                const input = document.getElementById('inputNamaManual');
+                return input ? input.value.trim() : '';
+            }
+            const select = document.getElementById('selectNama');
+            return select ? select.value : '';
+        }
+
+        window.updateNameModeUI = function(mode) {
+            const finalMode = (mode === 'blank_space') ? 'blank_space' : 'dropdown';
+            window.nameMode = finalMode;
+
+            const containerDropdown = document.getElementById('containerNamaDropdown');
+            const containerManual = document.getElementById('containerNamaManual');
+            const labelTitle = document.getElementById('labelNamaTitle');
+            const selectNama = document.getElementById('selectNama');
+            const inputManual = document.getElementById('inputNamaManual');
+
+            if (finalMode === 'blank_space') {
+                if (containerDropdown) containerDropdown.classList.add('hidden');
+                if (containerManual) containerManual.classList.remove('hidden');
+                if (labelTitle) labelTitle.innerText = "Ketik Nama Anda";
+                if (selectNama) selectNama.removeAttribute('required');
+                if (inputManual) inputManual.setAttribute('required', 'true');
+            } else {
+                if (containerDropdown) containerDropdown.classList.remove('hidden');
+                if (containerManual) containerManual.classList.add('hidden');
+                if (labelTitle) labelTitle.innerText = "Pilih Nama Anda";
+                if (selectNama) selectNama.setAttribute('required', 'true');
+                if (inputManual) inputManual.removeAttribute('required');
+            }
+
+            if (!window.isDraftDirty) {
+                window.syncAdminNameModeControl(finalMode);
+            }
+        };
+
+        window.syncAdminNameModeControl = function(mode) {
+            window.adminDraftNameMode = mode;
+            const radioDropdown = document.getElementById('radioModeDropdown');
+            const radioManual = document.getElementById('radioModeManual');
+            const cardDropdown = document.getElementById('cardModeDropdown');
+            const cardManual = document.getElementById('cardModeManual');
+
+            if (radioDropdown) radioDropdown.checked = (mode === 'dropdown');
+            if (radioManual) radioManual.checked = (mode === 'blank_space');
+
+            if (cardDropdown) {
+                if (mode === 'dropdown') {
+                    cardDropdown.className = "relative flex flex-col p-4 bg-indigo-50/80 border-2 border-indigo-600 rounded-xl cursor-pointer transition-all hover:shadow-sm";
+                    const iconBox = cardDropdown.querySelector('div > div > div');
+                    if (iconBox) iconBox.className = "w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-sm shadow-sm";
+                } else {
+                    cardDropdown.className = "relative flex flex-col p-4 bg-slate-50 border-2 border-slate-200 rounded-xl cursor-pointer transition-all hover:shadow-sm";
+                    const iconBox = cardDropdown.querySelector('div > div > div');
+                    if (iconBox) iconBox.className = "w-8 h-8 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center text-sm";
+                }
+            }
+
+            if (cardManual) {
+                if (mode === 'blank_space') {
+                    cardManual.className = "relative flex flex-col p-4 bg-indigo-50/80 border-2 border-indigo-600 rounded-xl cursor-pointer transition-all hover:shadow-sm";
+                    const iconBox = cardManual.querySelector('div > div > div');
+                    if (iconBox) iconBox.className = "w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-sm shadow-sm";
+                } else {
+                    cardManual.className = "relative flex flex-col p-4 bg-slate-50 border-2 border-slate-200 rounded-xl cursor-pointer transition-all hover:shadow-sm";
+                    const iconBox = cardManual.querySelector('div > div > div');
+                    if (iconBox) iconBox.className = "w-8 h-8 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center text-sm";
+                }
+            }
+        };
+
+        window.setAdminNameMode = function(mode) {
+            window.adminDraftNameMode = mode;
+            markDraftAsDirty();
+            window.syncAdminNameModeControl(mode);
+        };
+
+        // BRANDING & IDENTITY MANAGEMENT
+        window.updateBrandingUI = function(title, subtitle, logoUrl) {
+            const defaultTitle = "Presensi Mandiri";
+            const defaultSubtitle = "Sinkronisasi Cloud Real-Time";
+            
+            const finalTitle = (title && title.trim()) ? title.trim() : defaultTitle;
+            const finalSubtitle = (subtitle && subtitle.trim()) ? subtitle.trim() : defaultSubtitle;
+            const finalLogoUrl = (logoUrl && logoUrl.trim()) ? logoUrl.trim() : "";
+
+            window.appTitle = finalTitle;
+            window.appSubtitle = finalSubtitle;
+            window.logoUrl = finalLogoUrl;
+
+            const titleEl = document.getElementById('headerTitle');
+            const subtitleEl = document.getElementById('headerSubtitle');
+            const logoIcon = document.getElementById('headerLogoIcon');
+            const logoImg = document.getElementById('headerLogoImg');
+
+            if (titleEl) titleEl.innerText = finalTitle;
+            if (subtitleEl) subtitleEl.innerText = finalSubtitle;
+            document.title = `${finalTitle} - ${finalSubtitle}`;
+
+            if (logoImg && logoIcon) {
+                if (finalLogoUrl) {
+                    logoImg.src = finalLogoUrl;
+                    logoImg.onerror = function() {
+                        logoImg.classList.add('hidden');
+                        logoIcon.classList.remove('hidden');
+                    };
+                    logoImg.onload = function() {
+                        logoImg.classList.remove('hidden');
+                        logoIcon.classList.add('hidden');
+                    };
+                } else {
+                    logoImg.src = "";
+                    logoImg.classList.add('hidden');
+                    logoIcon.classList.remove('hidden');
+                }
+            }
+
+            if (typeof window.updateLiveBrandingPreview === 'function') {
+                window.updateLiveBrandingPreview();
+            }
+        };
+
+        window.updateLiveBrandingPreview = function() {
+            const titleVal = document.getElementById('inputAppTitle')?.value || '';
+            const subtitleVal = document.getElementById('inputAppSubtitle')?.value || '';
+            const logoUrlVal = document.getElementById('inputLogoUrl')?.value || '';
+
+            const previewTitle = document.getElementById('previewAppTitle');
+            const previewSubtitle = document.getElementById('previewAppSubtitle');
+            const previewLogoIcon = document.getElementById('previewLogoIcon');
+            const previewLogoImg = document.getElementById('previewLogoImg');
+
+            const defaultTitle = window.appTitle || "Presensi Mandiri";
+            const defaultSubtitle = window.appSubtitle || "Sinkronisasi Cloud Real-Time";
+
+            if (previewTitle) previewTitle.innerText = titleVal.trim() || defaultTitle;
+            if (previewSubtitle) previewSubtitle.innerText = subtitleVal.trim() || defaultSubtitle;
+
+            if (previewLogoImg && previewLogoIcon) {
+                const cleanUrl = logoUrlVal.trim();
+                if (cleanUrl) {
+                    previewLogoImg.src = cleanUrl;
+                    previewLogoImg.onerror = function() {
+                        previewLogoImg.classList.add('hidden');
+                        previewLogoIcon.classList.remove('hidden');
+                    };
+                    previewLogoImg.onload = function() {
+                        previewLogoImg.classList.remove('hidden');
+                        previewLogoIcon.classList.add('hidden');
+                    };
+                } else {
+                    previewLogoImg.src = "";
+                    previewLogoImg.classList.add('hidden');
+                    previewLogoIcon.classList.remove('hidden');
+                }
+            }
+        };
+        
+        // Form Data Variables
+        let signatureDataUrl = '';
+        let documentationDataUrl = '';
+        
+        // Mock SVG Base64 For Demo Mode Offline
+        const demoSignatureBase64 = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='150' height='80'><path d='M 10 40 Q 50 10, 80 50 T 140 30' stroke='indigo' stroke-width='3' fill='none'/></svg>";
+        const demoPhotoBase64 = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240'><rect width='320' height='240' fill='%233b82f6'/><text x='50%25' y='50%25' font-size='20' fill='white' dominant-baseline='middle' text-anchor='middle'>DOKUMENTASI FOTO DEMO</text></svg>";
+
+        // Offline Attendance Fallback Storage with beautiful visuals
+        let localAttendance = [];
+        try {
+            localAttendance = JSON.parse(window.safeStorage.getItem('presensi_local_attendance'));
+        } catch(e) {}
+        if (!localAttendance || !Array.isArray(localAttendance)) {
+            localAttendance = [
+                { timestamp: '07/16/2026 08:30:45', nama: 'Budi Santoso', signature: demoSignatureBase64, documentation: demoPhotoBase64 },
+                { timestamp: '07/16/2026 09:12:15', nama: 'Siti Aminah', signature: demoSignatureBase64, documentation: demoPhotoBase64 }
+            ];
+        }
+
+        // Global list arrays
+        window.currentNames = [];
+        window.adminDraftNames = [];
+        let pendingTabId = '';
+
+        // APPS SCRIPT CODE TEMPLATE TO BE RENDERED IN ADMIN TAB (Base64 Mode)
+        const rawAppsScript = `/**
+ * SISTEM PRESENSI CLOUD GOOGLE SPREADSHEET BACKEND
+ * (EDISI PENYIMPANAN BASE64 LANGSUNG - TANPA IZIN GOOGLE DRIVE)
+ */
+
+function doGet(e) {
+  var action = e.parameter.action;
+  var sheet = SpreadsheetApp.getActiveSpreadsheet();
+  setupSheets(sheet);
+
+  if (action === "get_data") {
+    var namesSheet = sheet.getSheetByName("Daftar_Nama");
+    var presensiSheet = sheet.getSheetByName("Presensi");
+
+    var names = [];
+    if (namesSheet.getLastRow() > 1) {
+      names = namesSheet.getRange(2, 1, namesSheet.getLastRow() - 1, 1).getValues().map(function(row) {
+        return row[0];
+      });
+    }
+
+    var attendance = [];
+    if (presensiSheet.getLastRow() > 1) {
+      var data = presensiSheet.getRange(2, 1, presensiSheet.getLastRow() - 1, 4).getValues();
+      attendance = data.map(function(row) {
+        return {
+          timestamp: Utilities.formatDate(new Date(row[0]), Session.getScriptTimeZone(), "MM/dd/yyyy HH:mm:ss"),
+          nama: row[1],
+          signature: row[2] ? row[2].toString() : "",
+          documentation: row[3] ? row[3].toString() : ""
+        };
+      });
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({ 
+      status: "success", 
+      names: names, 
+      attendance: attendance 
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet();
+  setupSheets(sheet);
+
+  var params;
+  try {
+    params = JSON.parse(e.postData.contents);
+  } catch(err) {
+    params = e.parameter;
+  }
+
+  var action = params.action;
+
+  if (action === "submit_attendance") {
+    var presensiSheet = sheet.getSheetByName("Presensi");
+    var formattedDate = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "MM/dd/yyyy HH:mm:ss");
+
+    presensiSheet.appendRow([
+      formattedDate,
+      params.nama,
+      params.signature,
+      params.documentation
+    ]);
+
+    return ContentService.createTextOutput(JSON.stringify({ 
+      status: "success", 
+      message: "Presensi berhasil disimpan langsung ke Cloud Spreadsheet!" 
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (action === "update_names") {
+    var namesSheet = sheet.getSheetByName("Daftar_Nama");
+    namesSheet.clearContents();
+    namesSheet.appendRow(["Nama"]);
+
+    var names = params.names;
+    if (names && names.length > 0) {
+      var rows = names.map(function(name) { return [name]; });
+      namesSheet.getRange(2, 1, rows.length, 1).setValues(rows);
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({ 
+      status: "success", 
+      message: "Daftar nama berhasil disinkronkan!" 
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function setupSheets(sheet) {
+  var presensiSheet = sheet.getSheetByName("Presensi");
+  if (!presensiSheet) {
+    presensiSheet = sheet.insertSheet("Presensi");
+    presensiSheet.appendRow(["Timestamp", "Nama", "Tanda tangan", "Dokumentasi"]);
+    presensiSheet.setFrozenRows(1);
+  }
+  
+  var namesSheet = sheet.getSheetByName("Daftar_Nama");
+  if (!namesSheet) {
+    namesSheet = sheet.insertSheet("Daftar_Nama");
+    namesSheet.appendRow(["Nama"]);
+    namesSheet.setFrozenRows(1);
+    
+    var defaultNames = [
+      ["Budi Santoso"],
+      ["Siti Aminah"],
+      ["Joko Widodo"],
+      ["Andi Wijaya"],
+      ["Sri Rahayu"]
+    ];
+    namesSheet.getRange(2, 1, defaultNames.length, 1).setValues(defaultNames);
+  }
+}`;
+
+        // INITIAL ONLOAD HANDLERS
+        window.onload = function() {
+            const scriptArea = document.getElementById('appsScriptCode');
+            if (scriptArea) scriptArea.value = rawAppsScript;
+            
+            initSignaturePad();
+        };
+
+        // NAVIGATION TAB SWITCHER
+        function switchTab(tabId) {
+            if (window.activeTab === 'admin' && tabId !== 'admin' && window.isDraftDirty) {
+                pendingTabId = tabId;
+                toggleModal('leaveConfirmModal', true);
+                return;
+            }
+            executeTabSwitch(tabId);
+        }
+
+        function executeTabSwitch(tabId) {
+            document.getElementById('view-presensi').classList.add('hidden');
+            document.getElementById('view-daftar').classList.add('hidden');
+            document.getElementById('view-admin').classList.add('hidden');
+            
+            const tabs = ['presensi', 'daftar', 'admin'];
+            tabs.forEach(t => {
+                const tabEl = document.getElementById(`tab-${t}`);
+                if (tabEl) {
+                    tabEl.className = "w-full py-3 text-center text-sm font-semibold border-b-2 border-transparent text-indigo-200 hover:text-white transition-all";
+                }
+            });
+
+            document.getElementById(`view-${tabId}`).classList.remove('hidden');
+            const activeTabEl = document.getElementById(`tab-${tabId}`);
+            if (activeTabEl) {
+                activeTabEl.className = "w-full py-3 text-center text-sm font-semibold border-b-2 border-white text-white transition-all";
+            }
+            
+            if (tabId === 'presensi' && window.isDocMethodCamera) {
+                startCamera();
+            } else {
+                stopCamera();
+            }
+            
+            if (tabId === 'admin') {
+                if (!window.isDraftDirty) {
+                    window.adminDraftNames = [...window.currentNames];
+                    const urlInput = document.getElementById('inputWebUrl');
+                    const titleInput = document.getElementById('inputAppTitle');
+                    const subtitleInput = document.getElementById('inputAppSubtitle');
+                    const logoUrlInput = document.getElementById('inputLogoUrl');
+
+                    if (urlInput) urlInput.value = window.webAppUrl || '';
+                    if (titleInput) titleInput.value = window.appTitle || 'Presensi Mandiri';
+                    if (subtitleInput) subtitleInput.value = window.appSubtitle || 'Sinkronisasi Cloud Real-Time';
+                    if (logoUrlInput) logoUrlInput.value = window.logoUrl || '';
+
+                    if (typeof window.updateLiveBrandingPreview === 'function') {
+                        window.updateLiveBrandingPreview();
+                    }
+                    if (typeof window.syncAdminNameModeControl === 'function') {
+                        window.syncAdminNameModeControl(window.nameMode || 'dropdown');
+                    }
+                    renderAdminDraftList();
+                }
+            }
+            
+            window.activeTab = tabId;
+        }
+
+        function handleLeaveAndSave() {
+            toggleModal('leaveConfirmModal', false);
+            saveAllChangesAndPersist().then(success => {
+                if (success) {
+                    executeTabSwitch(pendingTabId);
+                }
+            });
+        }
+
+        function handleLeaveAndDiscard() {
+            toggleModal('leaveConfirmModal', false);
+            discardDraftChanges();
+            executeTabSwitch(pendingTabId);
+        }
+
+        // CANVAS SIGNATURE ENGINE
+        let canvas, ctx;
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+
+        function initSignaturePad() {
+            canvas = document.getElementById('signaturePad');
+            if (!canvas) return;
+            ctx = canvas.getContext('2d');
+            
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+
+            // Desktop Mouse Events
+            canvas.addEventListener('mousedown', startDrawing);
+            canvas.addEventListener('mousemove', draw);
+            canvas.addEventListener('mouseup', stopDrawing);
+            canvas.addEventListener('mouseout', stopDrawing);
+
+            // Touch Screen Events
+            canvas.addEventListener('touchstart', handleTouchStart, { passive: false });
+            canvas.addEventListener('touchmove', handleTouchMove, { passive: false });
+            canvas.addEventListener('touchend', stopDrawing);
+        }
+
+        function resizeCanvas() {
+            if (!canvas || !ctx) return;
+            const container = canvas.parentElement;
+            if (!container) return;
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            
+            ctx.strokeStyle = '#312e81'; // Dark indigo
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+        }
+
+        function startDrawing(e) {
+            isDrawing = true;
+            [lastX, lastY] = [e.offsetX, e.offsetY];
+        }
+
+        function draw(e) {
+            if (!isDrawing || !ctx) return;
+            ctx.beginPath();
+            ctx.moveTo(lastX, lastY);
+            ctx.lineTo(e.offsetX, e.offsetY);
+            ctx.stroke();
+            [lastX, lastY] = [e.offsetX, e.offsetY];
+        }
+
+        function stopDrawing() {
+            isDrawing = false;
+        }
+
+        function handleTouchStart(e) {
+            e.preventDefault();
+            if (!canvas) return;
+            const touch = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
+            lastX = touch.clientX - rect.left;
+            lastY = touch.clientY - rect.top;
+            isDrawing = true;
+        }
+
+        function handleTouchMove(e) {
+            e.preventDefault();
+            if (!isDrawing || !canvas || !ctx) return;
+            const touch = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
+            const currentX = touch.clientX - rect.left;
+            const currentY = touch.clientY - rect.top;
+            
+            ctx.beginPath();
+            ctx.moveTo(lastX, lastY);
+            ctx.lineTo(currentX, currentY);
+            ctx.stroke();
+            [lastX, lastY] = [currentX, currentY];
+        }
+
+        function clearSignature() {
+            if (!canvas || !ctx) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            signatureDataUrl = '';
+        }
+
+        function isCanvasBlank() {
+            if (!canvas) return true;
+            const blank = document.createElement('canvas');
+            blank.width = canvas.width;
+            blank.height = canvas.height;
+            return canvas.toDataURL() === blank.toDataURL();
+        }
+
+        // CAMERA INTEGRATION LOGIC
+        const video = document.getElementById('cameraStream');
+        const cameraCanvas = document.getElementById('cameraCanvas');
+        const cameraPreview = document.getElementById('cameraPreview');
+        const cameraPlaceholder = document.getElementById('cameraPlaceholder');
+        let localStream = null;
+
+        function setDocMethod(method) {
+            const btnCam = document.getElementById('btn-method-camera');
+            const btnFile = document.getElementById('btn-method-file');
+            const camInterface = document.getElementById('camera-interface');
+            const fileInterface = document.getElementById('file-interface');
+
+            if (method === 'camera') {
+                window.isDocMethodCamera = true;
+                if (btnCam) btnCam.className = "py-2.5 px-4 text-xs font-semibold rounded-lg bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center transition";
+                if (btnFile) btnFile.className = "py-2.5 px-4 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 border border-slate-200 flex items-center justify-center transition";
+                if (camInterface) camInterface.classList.remove('hidden');
+                if (fileInterface) fileInterface.classList.add('hidden');
+                startCamera();
+            } else {
+                window.isDocMethodCamera = false;
+                if (btnCam) btnCam.className = "py-2.5 px-4 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 border border-slate-200 flex items-center justify-center transition";
+                if (btnFile) btnFile.className = "py-2.5 px-4 text-xs font-semibold rounded-lg bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center transition";
+                if (camInterface) camInterface.classList.add('hidden');
+                if (fileInterface) fileInterface.classList.remove('hidden');
+                stopCamera();
+            }
+        }
+
+        async function startCamera() {
+            if (localStream || !video) return;
+            
+            try {
+                const constraints = {
+                    video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+                    audio: false
+                };
+                
+                localStream = await navigator.mediaDevices.getUserMedia(constraints);
+                video.srcObject = localStream;
+                if (cameraPlaceholder) cameraPlaceholder.classList.add('hidden');
+                window.isCameraActive = true;
+                resetSnapshot();
+            } catch (err) {
+                console.error("Gagal mendapatkan izin akses kamera:", err);
+                if (cameraPlaceholder) cameraPlaceholder.classList.remove('hidden');
+                window.isCameraActive = false;
+            }
+        }
+
+        function stopCamera() {
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+                localStream = null;
+                if (video) video.srcObject = null;
+            }
+            window.isCameraActive = false;
+        }
+
+        function takeSnapshot() {
+            if (!window.isCameraActive || !localStream || !cameraCanvas || !video || !cameraPreview) {
+                showToast("Nyalakan kamera terlebih dahulu!", "error");
+                return;
+            }
+            
+            cameraCanvas.width = video.videoWidth;
+            cameraCanvas.height = video.videoHeight;
+            const camCtx = cameraCanvas.getContext('2d');
+            camCtx.drawImage(video, 0, 0, cameraCanvas.width, cameraCanvas.height);
+            
+            documentationDataUrl = cameraCanvas.toDataURL('image/jpeg', 0.8);
+            
+            cameraPreview.src = documentationDataUrl;
+            cameraPreview.classList.remove('hidden');
+            video.classList.add('hidden');
+            
+            const btnCap = document.getElementById('btnCapture');
+            const btnRet = document.getElementById('btnRetake');
+            if (btnCap) btnCap.classList.add('hidden');
+            if (btnRet) btnRet.classList.remove('hidden');
+        }
+
+        function resetSnapshot() {
+            documentationDataUrl = '';
+            if (cameraPreview) {
+                cameraPreview.classList.add('hidden');
+                cameraPreview.src = '';
+            }
+            if (video) video.classList.remove('hidden');
+            
+            const btnCap = document.getElementById('btnCapture');
+            const btnRet = document.getElementById('btnRetake');
+            if (btnCap) btnCap.classList.remove('hidden');
+            if (btnRet) btnRet.classList.add('hidden');
+        }
+
+        // FILE UPLOAD HANDLER
+        function handleFileSelected(input) {
+            const file = input.files[0];
+            if (!file) return;
+
+            if (file.size > 5 * 1024 * 1024) {
+                showToast("Ukuran file tidak boleh lebih dari 5MB!", "error");
+                input.value = '';
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                documentationDataUrl = e.target.result;
+                const previewImg = document.getElementById('filePreview');
+                const previewContainer = document.getElementById('filePreviewContainer');
+                if (previewImg) previewImg.src = documentationDataUrl;
+                if (previewContainer) previewContainer.classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function removeFilePreview() {
+            documentationDataUrl = '';
+            const fileInput = document.getElementById('fileInput');
+            if (fileInput) fileInput.value = '';
+            
+            const container = document.getElementById('filePreviewContainer');
+            const preview = document.getElementById('filePreview');
+            if (container) container.classList.add('hidden');
+            if (preview) preview.src = '';
+        }
+
+        // FORM VALIDATION & MODAL ACTIONS
+        function validateForm() {
+            const nama = getParticipantName();
+            if (!nama) {
+                const msg = (window.nameMode === 'blank_space') ? "Silakan isi Nama Anda terlebih dahulu!" : "Silakan pilih Nama terlebih dahulu!";
+                showToast(msg, "error");
+                return;
+            }
+
+            if (isCanvasBlank()) {
+                showToast("Harap coretkan tanda tangan digital Anda!", "error");
+                return;
+            }
+
+            signatureDataUrl = canvas.toDataURL();
+
+            if (!documentationDataUrl) {
+                showToast("Dokumentasi foto belum diisi!", "error");
+                return;
+            }
+
+            const nameEl = document.getElementById('confirmName');
+            if (nameEl) nameEl.innerText = nama;
+            
+            toggleModal('confirmModal', true);
+        }
+
+        function toggleModal(modalId, isShow) {
+            const modal = document.getElementById(modalId);
+            if (!modal) return;
+            if (isShow) {
+                modal.classList.remove('hidden');
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        // PRESENSI SUBMISSION
+        async function submitAttendanceData() {
+            toggleModal('confirmModal', false);
+            const nama = getParticipantName();
+            showToast("Sedang mengirim presensi...", "info");
+
+            const payload = {
+                action: 'submit_attendance',
+                nama: nama,
+                signature: signatureDataUrl,
+                documentation: documentationDataUrl
+            };
+
+            if (!window.webAppUrl) {
+                // FALLBACK MODE DEMO
+                setTimeout(() => {
+                    const now = new Date();
+                    const timestampStr = `${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+                    
+                    localAttendance.unshift({
+                        timestamp: timestampStr,
+                        nama: nama,
+                        signature: signatureDataUrl,
+                        documentation: documentationDataUrl
+                    });
+                    window.safeStorage.setItem('presensi_local_attendance', JSON.stringify(localAttendance));
+                    
+                    resetPresensiForm();
+                    refreshData();
+                    showToast("Presensi tersimpan! (Mode Demo)", "success");
+                }, 1000);
+                return;
+            }
+
+            try {
+                const response = await fetch(window.webAppUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+                
+                resetPresensiForm();
+                refreshData();
+                showToast("Presensi berhasil disimpan ke Cloud Spreadsheet!", "success");
+            } catch (err) {
+                console.error("Gagal mengirim presensi ke cloud:", err);
+                showToast("Koneksi gagal. Cek kembali URL Web App atau koneksi internet.", "error");
+            }
+        }
+
+        function resetPresensiForm() {
+            const select = document.getElementById('selectNama');
+            if (select) select.selectedIndex = 0;
+            const inputManual = document.getElementById('inputNamaManual');
+            if (inputManual) inputManual.value = '';
+            clearSignature();
+            resetSnapshot();
+            removeFilePreview();
+        }
+
+        // DATABASE RETRIEVAL & SYNCHRONIZATION
+        async function refreshData() {
+            const refreshIcon = document.getElementById('refreshIcon');
+            if (refreshIcon) refreshIcon.classList.add('animate-spin');
+
+            if (!window.webAppUrl) {
+                setTimeout(() => {
+                    renderAttendanceList(localAttendance);
+                    if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+                }, 600);
+                return;
+            }
+
+            try {
+                const res = await fetch(`${window.webAppUrl}?action=get_data`);
+                if (!res.ok) throw new Error("HTTP error " + res.status);
+                const data = await res.json();
+                
+                if (data && data.status === 'success') {
+                    renderAttendanceList(data.attendance);
+                } else {
+                    renderAttendanceList(localAttendance);
+                }
+            } catch (err) {
+                renderAttendanceList(localAttendance);
+            } finally {
+                if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+            }
+        }
+
+        let fullAttendanceList = [];
+
+        function renderAttendanceList(list) {
+            const tableBody = document.getElementById('attendanceListTable');
+            if (!tableBody) return;
+            tableBody.innerHTML = '';
+            
+            fullAttendanceList = list || [];
+
+            if (fullAttendanceList.length === 0) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="px-4 py-8 text-center text-slate-400 text-xs">
+                            <i class="fa-solid fa-folder-open text-xl mb-1.5 block"></i>
+                            Belum ada log presensi yang masuk.
+                        </td>
+                    </tr>
+                `;
+                const countEl = document.getElementById('attendanceCount');
+                if (countEl) countEl.innerText = "Total: 0 Peserta Hadir";
+                return;
+            }
+
+            displayFilteredAttendance(fullAttendanceList);
+        }
+
+        // NATIVE LIGHTBOX CONTROLLER
+        window.openLightbox = function(base64Data, title) {
+            const modal = document.getElementById('lightboxModal');
+            const img = document.getElementById('lightboxImage');
+            const titleEl = document.getElementById('lightboxTitle');
+            if (modal && img && titleEl) {
+                img.src = base64Data;
+                titleEl.innerText = title;
+                modal.classList.remove('hidden');
+                document.body.style.overflow = 'hidden'; // Lock background scrolling
+            }
+        };
+
+        window.closeLightbox = function() {
+            const modal = document.getElementById('lightboxModal');
+            if (modal) {
+                modal.classList.add('hidden');
+                document.body.style.overflow = ''; // Unlock background scrolling
+            }
+        };
+
+        // Click Handler for Index-based Image Lookup (Safe from HTML parsing breaks)
+        window.viewImageFromList = function(index, type) {
+            const entry = fullAttendanceList[index];
+            if (!entry) return;
+
+            const isTTD = (type === 'signature');
+            const imgData = isTTD ? entry.signature : entry.documentation;
+            const label = isTTD ? `Tanda Tangan - ${entry.nama}` : `Foto Dokumentasi - ${entry.nama}`;
+
+            if (!imgData || !imgData.startsWith('data:image')) {
+                showToast("Berkas gambar tidak ditemukan atau kosong!", "error");
+                return;
+            }
+
+            window.openLightbox(imgData, label);
+        };
+
+        function displayFilteredAttendance(list) {
+            const tableBody = document.getElementById('attendanceListTable');
+            if (!tableBody) return;
+            tableBody.innerHTML = '';
+            
+            list.forEach((entry, idx) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50/80 transition border-b border-slate-100";
+                
+                // Check if base64 signature/documentation are present
+                const hasSig = entry.signature && entry.signature.startsWith('data:image');
+                const hasDoc = entry.documentation && entry.documentation.startsWith('data:image');
+                
+                // Build Signature Thumbnail Preview Element
+                let signatureThumbnailHtml = '';
+                if (hasSig) {
+                    signatureThumbnailHtml = `
+                        <div class="flex justify-center">
+                            <div onclick="viewImageFromList(${idx}, 'signature')" class="relative group overflow-hidden border border-slate-200 rounded-lg cursor-zoom-in w-16 h-10 flex items-center justify-center bg-white transition hover:shadow-sm hover:border-blue-400">
+                                <img src="${entry.signature}" alt="TTD" class="max-w-full max-h-full object-contain p-0.5 group-hover:scale-105 transition duration-300">
+                                <div class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition duration-250 text-white">
+                                    <i class="fa-solid fa-magnifying-glass-plus text-xs"></i>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    signatureThumbnailHtml = `<div class="text-center text-[11px] text-slate-400 italic">Tidak ada</div>`;
+                }
+                
+                // Build Photo Documentation Thumbnail Preview Element
+                let docThumbnailHtml = '';
+                if (hasDoc) {
+                    docThumbnailHtml = `
+                        <div class="flex justify-center">
+                            <div onclick="viewImageFromList(${idx}, 'documentation')" class="relative group overflow-hidden border border-slate-200 rounded-lg cursor-zoom-in w-16 h-10 flex items-center justify-center bg-slate-100 transition hover:shadow-sm hover:border-blue-400">
+                                <img src="${entry.documentation}" alt="Foto" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                                <div class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition duration-250 text-white">
+                                    <i class="fa-solid fa-magnifying-glass-plus text-xs"></i>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    docThumbnailHtml = `<div class="text-center text-[11px] text-slate-400 italic">Tidak ada</div>`;
+                }
+
+                tr.innerHTML = `
+                    <td class="px-4 py-3 text-slate-500 text-xs font-semibold">${idx + 1}</td>
+                    <td class="px-4 py-3 font-semibold text-slate-800">${entry.nama || '-'}</td>
+                    <td class="px-4 py-3 text-slate-500 text-xs">${entry.timestamp || '-'}</td>
+                    <td class="px-4 py-3">${signatureThumbnailHtml}</td>
+                    <td class="px-4 py-3">${docThumbnailHtml}</td>
+                `;
+                tableBody.appendChild(tr);
+            });
+
+            const countEl = document.getElementById('attendanceCount');
+            if (countEl) countEl.innerText = `Total: ${list.length} Peserta Hadir`;
+        }
+
+        function filterAttendanceList() {
+            const searchInput = document.getElementById('searchName');
+            if (!searchInput) return;
+            const query = searchInput.value.toLowerCase().trim();
+            if (!query) {
+                displayFilteredAttendance(fullAttendanceList);
+                return;
+            }
+
+            const filtered = fullAttendanceList.filter(item => 
+                (item.nama || '').toLowerCase().includes(query)
+            );
+            displayFilteredAttendance(filtered);
+        }
+
+        // ADMIN MANAGEMENT ACTIONS
+        let isAdminLoggedIn = false;
+
+        function handleAdminLogin() {
+            const passEl = document.getElementById('adminPassword');
+            if (!passEl) return;
+            const pass = passEl.value;
+            
+            if (pass === 'admin123') {
+                isAdminLoggedIn = true;
+                const loginCard = document.getElementById('admin-login-card');
+                const dashboard = document.getElementById('admin-dashboard');
+                if (loginCard) loginCard.classList.add('hidden');
+                if (dashboard) dashboard.classList.remove('hidden');
+                showToast("Selamat datang, Admin!", "success");
+            } else {
+                showToast("Kata sandi yang Anda masukkan salah!", "error");
+            }
+        }
+
+        function markDraftAsDirty() {
+            window.isDraftDirty = true;
+            
+            const urlInput = document.getElementById('inputWebUrl');
+            if (urlInput) {
+                window.webAppUrl = urlInput.value.trim();
+            }
+            
+            renderAdminDraftList();
+        }
+
+        // DRAFT MANAGEMENT ACTIONS
+        function addNewName() {
+            const input = document.getElementById('newNameInput');
+            if (!input) return;
+            const newName = input.value.trim();
+            if (!newName) return;
+
+            if (window.adminDraftNames.includes(newName)) {
+                showToast("Nama tersebut sudah terdaftar di draf!", "error");
+                return;
+            }
+
+            window.adminDraftNames.push(newName);
+            window.isDraftDirty = true;
+            renderAdminDraftList();
+            showToast("Nama ditambahkan ke draf. Jangan lupa simpan perubahan!", "info");
+
+            input.value = '';
+        }
+
+        function addBulkNames() {
+            const textarea = document.getElementById('bulkNamesInput');
+            if (!textarea) return;
+            const rawText = textarea.value;
+            if (!rawText.trim()) {
+                showToast("Tempel beberapa nama terlebih dahulu!", "error");
+                return;
+            }
+
+            const parsedNames = rawText.split('\n')
+                .map(n => n.trim())
+                .filter(n => n.length > 0);
+
+            if (parsedNames.length === 0) {
+                showToast("Tidak ada nama valid yang ditemukan!", "error");
+                return;
+            }
+
+            let addedCount = 0;
+            let duplicateCount = 0;
+
+            parsedNames.forEach(name => {
+                const exists = window.adminDraftNames.some(n => n.toLowerCase() === name.toLowerCase());
+                if (exists) {
+                    duplicateCount++;
+                } else {
+                    window.adminDraftNames.push(name);
+                    addedCount++;
+                }
+            });
+
+            if (addedCount > 0) {
+                window.isDraftDirty = true;
+                renderAdminDraftList();
+            }
+
+            let msg = `Selesai: ${addedCount} nama berhasil ditambahkan ke draf.`;
+            if (duplicateCount > 0) {
+                msg += ` (${duplicateCount} duplikat dilewati)`;
+            }
+            showToast(msg, addedCount > 0 ? "success" : "info");
+
+            textarea.value = '';
+        }
+
+        function removeName(index) {
+            const nameToDelete = window.adminDraftNames[index];
+            if (!nameToDelete) return;
+            
+            const modal = document.getElementById('adminConfirmModal');
+            if (!modal) return;
+            document.getElementById('admin-modal-title').innerText = "Konfirmasi Hapus Draf";
+            document.getElementById('adminConfirmMessage').innerText = `Apakah Anda yakin ingin menghapus "${nameToDelete}" dari draf nama peserta?`;
+            
+            const container = document.getElementById('adminModalIconContainer');
+            if (container) container.className = "mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-50 text-red-600 sm:mx-0 sm:h-10 sm:w-10";
+            
+            const btnConfirm = document.getElementById('btnAdminConfirmYes');
+            if (btnConfirm) {
+                btnConfirm.className = "w-full inline-flex justify-center rounded-xl border border-transparent shadow-sm px-4 py-2.5 bg-red-600 hover:bg-red-700 text-xs font-semibold text-white focus:outline-none transition";
+                btnConfirm.onclick = function() {
+                    toggleModal('adminConfirmModal', false);
+                    window.adminDraftNames.splice(index, 1);
+                    window.isDraftDirty = true;
+                    renderAdminDraftList();
+                    showToast(`"${nameToDelete}" berhasil dihapus dari draf.`, "success");
+                };
+            }
+            
+            toggleModal('adminConfirmModal', true);
+        }
+
+        function startEditName(index) {
+            const vMode = document.getElementById(`name-view-${index}`);
+            const eMode = document.getElementById(`name-edit-container-${index}`);
+            if (vMode) vMode.classList.add('hidden');
+            if (eMode) eMode.classList.remove('hidden');
+            
+            const btnE = document.getElementById(`btn-edit-${index}`);
+            const btnD = document.getElementById(`btn-delete-${index}`);
+            const btnS = document.getElementById(`btn-save-${index}`);
+            const btnC = document.getElementById(`btn-cancel-${index}`);
+            
+            if (btnE) btnE.classList.add('hidden');
+            if (btnD) btnD.classList.add('hidden');
+            if (btnS) btnS.classList.remove('hidden');
+            if (btnC) btnC.classList.remove('hidden');
+            
+            const input = document.getElementById(`name-input-${index}`);
+            if (input) input.focus();
+        }
+
+        function cancelEditName(index) {
+            const vMode = document.getElementById(`name-view-${index}`);
+            const eMode = document.getElementById(`name-edit-container-${index}`);
+            if (vMode) vMode.classList.remove('hidden');
+            if (eMode) eMode.classList.add('hidden');
+            
+            const btnE = document.getElementById(`btn-edit-${index}`);
+            const btnD = document.getElementById(`btn-delete-${index}`);
+            const btnS = document.getElementById(`btn-save-${index}`);
+            const btnC = document.getElementById(`btn-cancel-${index}`);
+            
+            if (btnE) btnE.classList.remove('hidden');
+            if (btnD) btnD.classList.remove('hidden');
+            if (btnS) btnS.classList.add('hidden');
+            if (btnC) btnC.classList.add('hidden');
+        }
+
+        function saveEditName(index) {
+            const input = document.getElementById(`name-input-${index}`);
+            if (!input) return;
+            const inputVal = input.value.trim();
+            if (!inputVal) {
+                showToast("Nama tidak boleh kosong!", "error");
+                return;
+            }
+
+            const duplicateIndex = window.adminDraftNames.findIndex((n, idx) => n.toLowerCase() === inputVal.toLowerCase() && idx !== index);
+            if (duplicateIndex !== -1) {
+                showToast("Nama tersebut sudah ada di daftar draf!", "error");
+                return;
+            }
+
+            window.adminDraftNames[index] = inputVal;
+            window.isDraftDirty = true;
+            renderAdminDraftList();
+            showToast("Nama berhasil diperbarui di draf.", "success");
+        }
+
+        function toggleAddMode(mode) {
+            const btnSingle = document.getElementById('btnAddModeSingle');
+            const btnBulk = document.getElementById('btnAddModeBulk');
+            const containerSingle = document.getElementById('addSingleContainer');
+            const containerBulk = document.getElementById('addBulkContainer');
+
+            if (mode === 'single') {
+                if (btnSingle) btnSingle.className = "text-xs font-bold text-indigo-600 border-b-2 border-indigo-600 pb-1.5 transition-all";
+                if (btnBulk) btnBulk.className = "text-xs font-bold text-slate-500 hover:text-indigo-600 pb-1.5 transition-all";
+                if (containerSingle) containerSingle.classList.remove('hidden');
+                if (containerBulk) containerBulk.classList.add('hidden');
+            } else {
+                if (btnSingle) btnSingle.className = "text-xs font-bold text-slate-500 hover:text-indigo-600 pb-1.5 transition-all";
+                if (btnBulk) btnBulk.className = "text-xs font-bold text-indigo-600 border-b-2 border-indigo-600 pb-1.5 transition-all";
+                if (containerSingle) containerSingle.classList.add('hidden');
+                if (containerBulk) containerBulk.classList.remove('hidden');
+            }
+        }
+
+        function confirmSaveAdminChanges() {
+            const modal = document.getElementById('adminConfirmModal');
+            if (!modal) return;
+            document.getElementById('admin-modal-title').innerText = "Simpan Seluruh Perubahan";
+            document.getElementById('adminConfirmMessage').innerText = "Apakah Anda sudah yakin ingin menyimpan seluruh perubahan draf (identitas/logo web, URL Web App, & daftar nama) ini ke database permanen? Perubahan ini akan langsung berlaku secara massal untuk semua perangkat peserta.";
+            
+            const container = document.getElementById('adminModalIconContainer');
+            if (container) container.className = "mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-emerald-50 text-emerald-600 sm:mx-0 sm:h-10 sm:w-10";
+            
+            const btnConfirm = document.getElementById('btnAdminConfirmYes');
+            if (btnConfirm) {
+                btnConfirm.className = "w-full inline-flex justify-center rounded-xl border border-transparent shadow-sm px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white focus:outline-none transition";
+                btnConfirm.onclick = function() {
+                    toggleModal('adminConfirmModal', false);
+                    saveAllChangesAndPersist();
+                };
+            }
+            
+            toggleModal('adminConfirmModal', true);
+        }
+
+        async function saveAllChangesAndPersist() {
+            const urlInput = document.getElementById('inputWebUrl');
+            if (urlInput) {
+                window.webAppUrl = urlInput.value.trim();
+            }
+
+            if (typeof window.saveSettingsToFirestore === 'function') {
+                return await window.saveSettingsToFirestore();
+            }
+            return false;
+        }
+
+        function discardDraftChanges() {
+            window.adminDraftNames = [...window.currentNames];
+            
+            const urlInput = document.getElementById('inputWebUrl');
+            const titleInput = document.getElementById('inputAppTitle');
+            const subtitleInput = document.getElementById('inputAppSubtitle');
+            const logoUrlInput = document.getElementById('inputLogoUrl');
+
+            if (urlInput) urlInput.value = window.webAppUrl || '';
+            if (titleInput) titleInput.value = window.appTitle || 'Presensi Mandiri';
+            if (subtitleInput) subtitleInput.value = window.appSubtitle || 'Sinkronisasi Cloud Real-Time';
+            if (logoUrlInput) logoUrlInput.value = window.logoUrl || '';
+
+            if (typeof window.updateLiveBrandingPreview === 'function') {
+                window.updateLiveBrandingPreview();
+            }
+
+            if (typeof window.syncAdminNameModeControl === 'function') {
+                window.syncAdminNameModeControl(window.nameMode || 'dropdown');
+            }
+
+            window.isDraftDirty = false;
+            renderAdminDraftList();
+            showToast("Semua draf perubahan dibatalkan.", "info");
+        }
+
+        // RENDERING FUNCTIONS
+        window.renderNames = function(names) {
+            const selectEl = document.getElementById('selectNama');
+            if (!selectEl) return;
+            selectEl.innerHTML = '<option value="">-- Silakan Pilih Nama Anda --</option>';
+            
+            if (!names || names.length === 0) {
+                selectEl.innerHTML = '<option value="">-- Daftar Nama Kosong --</option>';
+                return;
+            }
+
+            names.forEach(name => {
+                const option = document.createElement('option');
+                option.value = name;
+                option.innerText = name;
+                selectEl.appendChild(option);
+            });
+        }
+
+        window.renderAdminDraftList = function() {
+            const adminNameList = document.getElementById('adminNameList');
+            if (!adminNameList) return;
+            adminNameList.innerHTML = '';
+            
+            const masterCheckbox = document.getElementById('selectAllNames');
+            if (masterCheckbox) masterCheckbox.checked = false;
+            
+            const banner = document.getElementById('draftStatusBanner');
+            if (banner) {
+                if (window.isDraftDirty) {
+                    banner.classList.remove('hidden');
+                } else {
+                    banner.classList.add('hidden');
+                }
+            }
+
+            if (!window.adminDraftNames || window.adminDraftNames.length === 0) {
+                adminNameList.innerHTML = '<li class="p-4 text-center text-slate-400">Belum ada nama peserta di draf</li>';
+                const countEl = document.getElementById('nameCount');
+                if (countEl) countEl.innerText = "0 Nama";
+                updateDeleteSelectedButtonVisibility();
+                return;
+            }
+
+            window.adminDraftNames.forEach((name, index) => {
+                const rawNameStr = String(name || '');
+                const li = document.createElement('li');
+                li.className = "px-4 py-3 flex justify-between items-center bg-white hover:bg-slate-50 transition";
+                li.id = `name-row-${index}`;
+                li.innerHTML = `
+                    <div class="flex items-center space-x-3 flex-1 mr-4 min-w-0">
+                        <input type="checkbox" data-index="${index}" onchange="updateDeleteSelectedButtonVisibility()" class="name-checkbox rounded text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5 cursor-pointer">
+                        <span id="name-view-${index}" class="font-medium text-slate-700 truncate">${rawNameStr}</span>
+                        <div id="name-edit-container-${index}" class="hidden flex-1 flex">
+                            <input type="text" id="name-input-${index}" value="${rawNameStr.replace(/"/g, '&quot;')}" class="w-full px-2 py-1 text-xs border border-slate-300 rounded focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-2 flex-shrink-0">
+                        <button id="btn-edit-${index}" onclick="startEditName(${index})" class="text-slate-400 hover:text-indigo-600 p-1 transition" title="Ubah nama">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                        <button id="btn-delete-${index}" onclick="removeName(${index})" class="text-slate-400 hover:text-red-600 p-1 transition" title="Hapus nama">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                        <button id="btn-save-${index}" onclick="saveEditName(${index})" class="hidden text-emerald-600 hover:text-emerald-800 font-semibold px-2 py-0.5 rounded border border-emerald-200 bg-emerald-50 text-[10px] transition">
+                            Simpan
+                        </button>
+                        <button id="btn-cancel-${index}" onclick="cancelEditName(${index})" class="hidden text-slate-500 hover:text-slate-700 font-semibold px-2 py-0.5 rounded border border-slate-200 bg-slate-50 text-[10px] transition">
+                            Batal
+                        </button>
+                    </div>
+                `;
+                adminNameList.appendChild(li);
+            });
+            
+            const countEl = document.getElementById('nameCount');
+            if (countEl) countEl.innerText = `${window.adminDraftNames.length} Nama`;
+            updateDeleteSelectedButtonVisibility();
+        }
+
+        function toggleSelectAllNames(masterCheckbox) {
+            const checkboxes = document.querySelectorAll('.name-checkbox');
+            checkboxes.forEach(cb => {
+                cb.checked = masterCheckbox.checked;
+            });
+            updateDeleteSelectedButtonVisibility();
+        }
+
+        // TOAST ENGINE
+        let toastTimeout;
+        window.showToast = function(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            if (!toast) return;
+            const toastMsg = document.getElementById('toastMessage');
+            const toastIcon = document.getElementById('toastIcon');
+
+            if (toastMsg) toastMsg.innerText = message;
+
+            if (type === 'success') {
+                toast.className = "fixed bottom-4 left-1/2 transform -translate-x-1/2 z-50 bg-emerald-600 text-white px-4 py-3 rounded-xl shadow-lg flex items-center space-x-2 text-xs font-semibold transition duration-300 opacity-100 scale-100";
+                if (toastIcon) toastIcon.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
+            } else if (type === 'error') {
+                toast.className = "fixed bottom-4 left-1/2 transform -translate-x-1/2 z-50 bg-red-600 text-white px-4 py-3 rounded-xl shadow-lg flex items-center space-x-2 text-xs font-semibold transition duration-300 opacity-100 scale-100";
+                if (toastIcon) toastIcon.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>';
+            } else {
+                toast.className = "fixed bottom-4 left-1/2 transform -translate-x-1/2 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center space-x-2 text-xs font-medium transition duration-300 opacity-100 scale-100";
+                if (toastIcon) toastIcon.innerHTML = '<i class="fa-solid fa-circle-info text-blue-400"></i>';
+            }
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.className = "fixed bottom-4 left-1/2 transform -translate-x-1/2 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center space-x-2 text-xs font-medium transition duration-300 opacity-0 pointer-events-none scale-95";
+            }, 3500);
+        }
+
+        function copyAppsScript() {
+            const codeArea = document.getElementById('appsScriptCode');
+            if (!codeArea) return;
+            codeArea.select();
+            document.execCommand('copy');
+            showToast("Kode Apps Script terbaru berhasil disalin!", "success");
+        }
+
+        function updateDeleteSelectedButtonVisibility() {
+            const checkboxes = document.querySelectorAll('.name-checkbox');
+            const checkedCount = Array.from(checkboxes).filter(cb => cb.checked).length;
+            const deleteBtn = document.getElementById('btnDeleteSelected');
+            
+            if (deleteBtn) {
+                if (checkedCount > 0) {
+                    deleteBtn.classList.remove('hidden');
+                    deleteBtn.innerHTML = `<i class="fa-solid fa-trash mr-1"></i> Hapus Terpilih (${checkedCount})`;
+                } else {
+                    deleteBtn.classList.add('hidden');
+                }
+            }
+
+            const masterCheckbox = document.getElementById('selectAllNames');
+            if (masterCheckbox) {
+                masterCheckbox.checked = checkboxes.length > 0 && checkedCount === checkboxes.length;
+            }
+        }
+
+        function deleteSelectedNames() {
+            const checkboxes = document.querySelectorAll('.name-checkbox');
+            const indicesToDelete = Array.from(checkboxes)
+                .filter(cb => cb.checked)
+                .map(cb => parseInt(cb.getAttribute('data-index')))
+                .sort((a, b) => b - a);
+            
+            if (indicesToDelete.length === 0) return;
+
+            const modal = document.getElementById('adminConfirmModal');
+            if (!modal) return;
+            document.getElementById('admin-modal-title').innerText = "Konfirmasi Hapus Massal Draf";
+            document.getElementById('adminConfirmMessage').innerText = `Apakah Anda yakin ingin menghapus ${indicesToDelete.length} nama peserta terpilih dari rancangan draf?`;
+            
+            const container = document.getElementById('adminModalIconContainer');
+            if (container) container.className = "mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-50 text-red-600 sm:mx-0 sm:h-10 sm:w-10";
+
+            const btnConfirm = document.getElementById('btnAdminConfirmYes');
+            if (btnConfirm) {
+                btnConfirm.className = "w-full inline-flex justify-center rounded-xl border border-transparent shadow-sm px-4 py-2.5 bg-red-600 hover:bg-red-700 text-xs font-semibold text-white focus:outline-none transition";
+                btnConfirm.onclick = function() {
+                    toggleModal('adminConfirmModal', false);
+                    indicesToDelete.forEach(idx => {
+                        window.adminDraftNames.splice(idx, 1);
+                    });
+                    window.isDraftDirty = true;
+                    renderAdminDraftList();
+                    showToast(`${indicesToDelete.length} nama telah dihapus dari draf sementara.`, "success");
+                };
+            }
+            
+            toggleModal('adminConfirmModal', true);
+        }
+    </script>
+</body>
+</html>

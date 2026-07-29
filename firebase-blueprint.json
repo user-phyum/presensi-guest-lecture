@@ -1,0 +1,43 @@
+{
+  "entities": {
+    "GlobalSettings": {
+      "title": "Global Settings",
+      "description": "Store configuration for presensi app including names, webAppUrl, branding, and name mode",
+      "type": "object",
+      "properties": {
+        "names": {
+          "type": "array",
+          "description": "List of participant names"
+        },
+        "webAppUrl": {
+          "type": "string",
+          "description": "Google Apps Script Web App URL"
+        },
+        "appTitle": {
+          "type": "string",
+          "description": "Web Application Title"
+        },
+        "appSubtitle": {
+          "type": "string",
+          "description": "Web Application Subtitle"
+        },
+        "logoUrl": {
+          "type": "string",
+          "description": "Logo Image URL"
+        },
+        "nameMode": {
+          "type": "string",
+          "description": "Participant name entry mode: dropdown or blank_space"
+        }
+      }
+    }
+  },
+  "firestore": {
+    "/artifacts/{appId}/public/data/config/globalSettings": {
+      "schema": {
+        "$ref": "#/entities/GlobalSettings"
+      },
+      "description": "Global application configuration document"
+    }
+  }
+}
